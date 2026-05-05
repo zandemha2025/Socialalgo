@@ -1,0 +1,28 @@
+# Control-plane / worker image.
+# M1: bare Python install + the CLI. Playwright browsers are installed in M2
+# when the runner lands (they triple the image size, so we hold off until
+# they're actually needed).
+FROM python:3.12-slim AS base
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+
+# System deps for psycopg (libpq) and a working CA bundle for outbound HTTPS.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libpq5 ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY alembic.ini ./
+
+RUN pip install --no-cache-dir .
+
+ENV PYTHONPATH=/app/src
+
+ENTRYPOINT ["socialalgo"]
+CMD ["--help"]

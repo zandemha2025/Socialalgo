@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: socialalgo-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-socialalgo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-socialalgo}
+      POSTGRES_DB: ${POSTGRES_DB:-socialalgo}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - socialalgo-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: socialalgo-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-socialalgo}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-socialalgo-dev-secret}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - socialalgo-minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  controlplane:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.controlplane
+    container_name: socialalgo-controlplane
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-socialalgo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-socialalgo}
+      POSTGRES_DB: ${POSTGRES_DB:-socialalgo}
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-socialalgo}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-socialalgo-dev-secret}
+    volumes:
+      - ./personas:/app/personas:ro
+      - ./fingerprint-profiles:/app/fingerprint-profiles:ro
+    # M1: image just exists. Later milestones add a worker / scheduler / web entrypoint.
+    command: ["socialalgo", "--help"]
+    profiles: ["app"]
+
+volumes:
+  socialalgo-postgres-data:
+  socialalgo-minio-data:

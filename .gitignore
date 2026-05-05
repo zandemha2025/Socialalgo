@@ -1,0 +1,25 @@
+.env
+.env.local
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Local data dirs (volumes are docker-managed, but stray exports go here)
+/data/
+/storage_states/
+/playwright-report/
+/test-results/
